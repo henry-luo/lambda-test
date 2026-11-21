@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test: Grid Auto Row With Scroll Container Items</title>
+    <style>
+        /* Reset for consistency */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Arial', sans-serif; font-size: 16px; }
+
+        /* A definite grid's auto row takes scroll containers' zero automatic
+           minimum (CSS Grid 6.6): it fills the container, and the tall
+           content scrolls inside the items instead of growing the row. */
+        .fixed {
+            height: 200px;
+            display: grid;
+            grid-template-columns: 100px 100px 100px;
+            border: 2px solid #333;
+        }
+        /* The same row in a grid sized by flex: 1 inside a fixed column. */
+        .app {
+            height: 260px;
+            display: flex;
+            flex-direction: column;
+            margin-top: 20px;
+        }
+        .header { height: 60px; background: #eee; }
+        .workspace {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: 120px minmax(0, 1fr) 120px;
+        }
+        .auto { overflow: auto; background: #cce0ff; }
+        .hidden { overflow: hidden; background: #ffe0cc; }
+        .tall { height: 600px; background: linear-gradient(#999, #ddd); }
+        .text { background: #e0ffcc; }
+    </style>
+</head>
+<body>
+    <div class="fixed">
+        <div class="auto"><div class="tall"></div></div>
+        <div class="hidden"><div class="tall"></div></div>
+        <div class="text">short text</div>
+    </div>
+    <div class="app">
+        <div class="header">header</div>
+        <div class="workspace">
+            <aside class="auto"><div class="tall"></div></aside>
+            <section class="hidden"><div class="tall"></div></section>
+            <aside class="auto"><div class="tall"></div></aside>
+        </div>
+    </div>
+</body>
+</html>
