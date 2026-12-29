@@ -762,12 +762,32 @@ class RadiantLayoutTester {
         };
     }
 
-    resultPasses(result) {
-        if (!result || result.error) return false;
-        if (result.baselineEntry)
-            return this.classifyBaselineEntry(result.baselineEntry, result).status !== 'failed';
+    resultStatus(result, useBaseline = true) {
+        if (!result || result.error) return 'failed';
+        if (useBaseline && result.baselineEntry)
+            return this.classifyBaselineEntry(result.baselineEntry, result).status;
         const scores = this.getResultScores(result);
-        return scores.elements >= this.elementThreshold && scores.text >= this.textThreshold;
+        return scores.elements >= this.elementThreshold && scores.text >= this.textThreshold
+            ? 'successful' : 'failed';
+    }
+
+    resultPasses(result) {
+        return this.resultStatus(result) !== 'failed';
+    }
+
+    jsonResult(result, useBaseline) {
+        // Aggregate reports use raw thresholds. Both formats must preserve a measured zero.
+        const scores = this.getResultScores(result);
+        const status = this.resultStatus(result, useBaseline);
+        return {
+            name: result.testName || result.testFile,
+            passed: status !== 'failed',
+            ...(useBaseline ? { status } : {}),
+            elementPassRate: scores.elements,
+            spanPassRate: scores.spans,
+            textPassRate: scores.text,
+            error: result.error || null
+        };
     }
 
     isFullyMatchedScores(scores) {
@@ -3139,21 +3159,7 @@ class RadiantLayoutTester {
                     failed: reportedFailed,
                     skipped: skippedCount,
                     errors: errorCount,
-                    results: results.map(r => ({
-                        name: r.testName || r.testFile,
-                        passed: r.baselineEntry
-                            ? this.classifyBaselineEntry(r.baselineEntry, r).status !== 'failed'
-                            : !r.error && (r.elementComparison?.passRate || 0) >= this.elementThreshold &&
-                              (r.textComparison?.passRate || 100) >= this.textThreshold,
-                        status: r.baselineEntry
-                            ? this.classifyBaselineEntry(r.baselineEntry, r).status
-                            : (!r.error && (r.elementComparison?.passRate || 0) >= this.elementThreshold &&
-                               (r.textComparison?.passRate || 100) >= this.textThreshold ? 'successful' : 'failed'),
-                        elementPassRate: r.elementComparison?.passRate || 0,
-                        spanPassRate: r.spanComparison?.passRate ?? 100,
-                        textPassRate: r.textComparison?.passRate || 100,
-                        error: r.error || null
-                    }))
+                    results: results.map(r => this.jsonResult(r, true))
                 }, null, 2));
             } else if (this.baselineOnly && baselineClassification) {
                 console.log(`\n📋 Baseline Summary:`);
@@ -3508,14 +3514,7 @@ class RadiantLayoutTester {
                 total: allResults.length,
                 successful: successful,
                 failed: failed,
-                results: allResults.map(r => ({
-                    name: r.testName || r.testFile,
-                    passed: !r.error && (r.elementComparison?.passRate || 0) >= this.elementThreshold && (r.textComparison?.passRate || 100) >= this.textThreshold,
-                    elementPassRate: r.elementComparison?.passRate || 0,
-                    spanPassRate: r.spanComparison?.passRate ?? 100,
-                    textPassRate: r.textComparison?.passRate || 100,
-                    error: r.error || null
-                }))
+                results: allResults.map(r => this.jsonResult(r, false))
             }, null, 2));
         } else {
             console.log(`\n🎯 OVERALL SUMMARY`);

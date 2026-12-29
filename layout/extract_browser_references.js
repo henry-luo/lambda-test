@@ -379,11 +379,28 @@ async function extractLayoutFromFile(htmlFilePath, forceRegenerate = false, plat
         const freezeReferenceTimers = referenceCaptureFreezesTimers(htmlFilePath);
         const blockRemoteResources = referenceCaptureBlocksRemoteResources(htmlFilePath);
         await page.evaluateOnNewDocument((freezeAnimations, freezeTimers) => {
-            // Supply layout setup callbacks when the WPT harness is unavailable.
-            window.test = window.test || ((callback) => {
+            // Named elements appear after preload. Let Chromium resolve them
+            // on Window's prototype chain until the page installs a real API.
+            const windowPrototype = Object.getPrototypeOf(window);
+            function installFallback(name, fallback) {
+                if (name in window) return;
+                Object.defineProperty(window, name, {
+                    configurable: true,
+                    enumerable: true,
+                    get() {
+                        return Reflect.get(windowPrototype, name, window) ?? fallback;
+                    },
+                    set(value) {
+                        Object.defineProperty(window, name, {
+                            configurable: true, enumerable: true, writable: true, value
+                        });
+                    }
+                });
+            }
+            installFallback('test', callback => {
                 if (typeof callback === 'function') callback();
             });
-            window.async_test = window.async_test || (() => {
+            installFallback('async_test', () => {
                 const test = {
                     done() {},
                     step_func(callback) {
@@ -401,10 +418,9 @@ async function extractLayoutFromFile(htmlFilePath, forceRegenerate = false, plat
                 };
                 return test;
             });
-            window.promise_test = window.promise_test || (() => {});
-            window.assert_true = window.assert_true || (() => {});
-            window.assert_false = window.assert_false || (() => {});
-            window.assert_equals = window.assert_equals || (() => {});
+            for (const name of ['promise_test', 'assert_true', 'assert_false', 'assert_equals']) {
+                installFallback(name, () => {});
+            }
 
             // Conformance fixtures schedule recurring layout mutations after
             // their synchronous setup; retain that initial snapshot only there.
